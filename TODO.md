@@ -1,0 +1,4 @@
+- [x] Add POST /api/user/upload-avatar route in routes/users-route.js
+- [x] Implement direct URL avatar update (accept avatarUrl in request body)
+- [x] Optionally, implement Pixabay API integration (requires API key)
+- [x] Test the route to ensure 404 is resolved

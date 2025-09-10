@@ -111,7 +111,7 @@ router.put("/update-salon-by-id/:id", middleware, async (req, res) => {
 });
 
 // get all salons (public route)
-router.get("/get-all-salons", async (req, res) => {
+router.get("/get-all-salons",middleware, async (req, res) => {
   try {
     const salons = await SalonModel.find({ isActive: true });
     return res.status(200).json({

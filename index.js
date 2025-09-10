@@ -2,6 +2,9 @@ console.log("Starting server...");
 const express = require("express");
 const app = express();
 
+const fs = require("fs");
+const path = require("path");
+
 const dotenv = require("dotenv");
 const connectMongoDB = require("./config/mongodb-config");
 const cors = require("cors");
@@ -11,6 +14,18 @@ const AppointmentModel = require("./models/appointment-model");
 dotenv.config();
 
 connectMongoDB();
+
+// Ensure uploads/avatars directory exists
+const uploadsDir = path.join(__dirname, "uploads");
+const avatarsDir = path.join(uploadsDir, "avatars");
+
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir);
+}
+if (!fs.existsSync(avatarsDir)) {
+  fs.mkdirSync(avatarsDir);
+}
+
 const userRoute = require("./routes/users-route");
 const salonsRoute = require("./routes/salons-route");
 const appointmentsRoute = require("./routes/appointments-route");
@@ -18,6 +33,7 @@ const dashboardRoute = require("./routes/dashboard-route");
 var cookieParser = require('cookie-parser')
 app.use(express.json()); // parse JSON data
 app.use(cookieParser()) // allow node to parse cookies from the request
+app.use("/uploads", express.static("uploads")); // serve static files from uploads directory
 
 // allow CORS for all origins
 app.use(

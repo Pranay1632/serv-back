@@ -3,6 +3,33 @@ const UserModel = require("../models/user-model");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const middleware = require("../middleware/index");
+const multer = require("multer");
+const path = require("path");
+const crypto = require("crypto");
+const { sendPasswordResetEmail } = require("../utils/email");
+
+// Configure multer for avatar uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, "uploads/avatars/");
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname));
+  },
+});
+
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2MB limit
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only image files are allowed"), false);
+    }
+  },
+});
 
 router.post("/register", async (req, res) => {
   try {
@@ -138,22 +165,24 @@ router.get("/get-logged-in-user", middleware, async (req, res) => {
 });
 
 // Route to upload/set avatar
-router.post("/upload-avatar", middleware, async (req, res) => {
+router.post("/upload-avatar", middleware, upload.single("avatar"), async (req, res) => {
   try {
     console.log("Upload avatar request received");
     console.log("User ID:", req.userId);
-    console.log("Request body:", req.body);
+    console.log("Uploaded file:", req.file);
 
     const userId = req.userId;
-    const { avatarUrl } = req.body;
 
-    if (!avatarUrl) {
-      console.log("Avatar URL missing");
+    if (!req.file) {
+      console.log("No file uploaded");
       return res.status(400).json({
         success: false,
-        message: "Avatar URL is required",
+        message: "No file uploaded",
       });
     }
+
+    // Construct the avatar URL (assuming server serves static files from uploads/avatars/)
+    const avatarUrl = `${req.protocol}://${req.get("host")}/uploads/avatars/${req.file.filename}`;
 
     console.log("Updating user avatar for userId:", userId);
     // Update user's avatar
@@ -176,9 +205,52 @@ router.post("/upload-avatar", middleware, async (req, res) => {
       success: true,
       message: "Avatar updated successfully",
       data: updatedUser,
+      avatarUrl: avatarUrl,
     });
   } catch (error) {
     console.error("Error in upload-avatar:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+});
+
+router.post("/forgot-password", async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+      });
+    }
+
+    const user = await UserModel.findOne({ email });
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    // Generate reset token
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetTokenExpiry = new Date(Date.now() + 3600000); // 1 hour
+
+    // Update user with reset token
+    user.resetToken = resetToken;
+    user.resetTokenExpiry = resetTokenExpiry;
+    await user.save();
+
+    // Send reset email
+    await sendPasswordResetEmail(email, resetToken);
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset email sent",
+    });
+  } catch (error) {
     return res.status(500).json({
       success: false,
       message: error.message,

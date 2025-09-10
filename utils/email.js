@@ -98,4 +98,33 @@ async function sendAppointmentEmail(to, appointmentDetails) {
   }
 }
 
-module.exports = { sendAppointmentEmail };
+async function sendPasswordResetEmail(to, resetToken) {
+  const subject = "Password Reset Request";
+  const resetLink = `${process.env.FRONTEND_URL || "http://localhost:3000"}/reset-password?token=${resetToken}`;
+  const body = `
+    <h3>Password Reset</h3>
+    <p>You requested a password reset for your account.</p>
+    <p>Click the link below to reset your password:</p>
+    <a href="${resetLink}">Reset Password</a>
+    <p>This link will expire in 1 hour.</p>
+    <p>If you did not request this, please ignore this email.</p>
+  `;
+
+  const mailOptions = {
+    from: process.env.SMTP_FROM || '"Salon SPA" <noreply@salonspa.com>',
+    to,
+    subject,
+    html: body,
+  };
+
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`Password reset email sent to ${to}, ID: ${info.messageId}`);
+    return info;
+  } catch (error) {
+    console.error(`Failed to send password reset email to ${to}:`, error);
+    throw error;
+  }
+}
+
+module.exports = { sendAppointmentEmail, sendPasswordResetEmail };
